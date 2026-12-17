@@ -355,13 +355,12 @@ db ci setup > .github/workflows/db-preview.yml
 
 The generated workflow:
 
-- Creates a preview branch when a PR is opened or updated
+- Authenticates to GitHub Packages with the built-in `GITHUB_TOKEN`
+- Creates a preview branch when a PR is opened or updated and exports its connection string
 - Deletes the branch when the PR is closed
 - Runs a weekly cleanup of stale `pr-*` branches
 
-Before committing it, make sure the workflow can install `@in3pire/db` from GitHub Packages by adding the `actions/setup-node` step shown in the [GitHub Actions example](#github-actions) with `registry-url`, `scope: "@in3pire"`, and `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`.
-
-Then configure these repository secrets:
+Configure these repository secrets:
 
 - `NEON_API_KEY`
 - `NEON_PROJECT_ID`
@@ -448,7 +447,7 @@ db branch set-expiration <name-or-id> <iso-date|never>
 <summary><b>Schema and diff</b></summary>
 
 ```bash
-db branch diff <branch-a> [branch-b] [--schema <schema>]
+db branch diff <branch-a> [branch-b] [--schema <schema>] [--json] [--exit-code]
 db branch schema <name-or-id> [--schema <schema>] [--json]
 db branch tables <name-or-id> [--schema <schema>]
 db branch merge <source> <target> [--schema <schema>] [--dry-run]

@@ -330,6 +330,8 @@ Examples:
     .argument("[branch-b]", "Second branch name or ID (default: parent)")
     .option("-p, --project <id>", "Project ID")
     .option("--schema <schema>", "Database schema to compare (default: public)")
+    .option("--json", "Output diff as JSON")
+    .option("--exit-code", "Exit with code 1 when schema differences are found")
     .action(async (branchA, branchB, options) => {
       const spinner = ora("Computing diff…").start();
       try {
@@ -366,7 +368,25 @@ Examples:
         const diffs = await computeSchemaDiff(connA, connB, schema);
 
         spinner.stop();
-        console.log(renderDiff(bA.name, bB.name, diffs));
+        if (options.json) {
+          console.log(
+            JSON.stringify(
+              {
+                branchA: bA.name,
+                branchB: bB.name,
+                schema,
+                diffs,
+              },
+              null,
+              2
+            )
+          );
+        } else {
+          console.log(renderDiff(bA.name, bB.name, diffs));
+        }
+        if (options.exitCode && diffs.length > 0) {
+          process.exitCode = 1;
+        }
       } catch (err) {
         spinner.fail("Failed to compute diff");
         console.error(chalk.red(`  ${(err as Error).message}`));

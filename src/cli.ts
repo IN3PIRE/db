@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { registerAuthCmd } from "./commands/auth.js";
 import { registerBranchCmd } from "./commands/branch.js";
@@ -24,6 +27,21 @@ import { registerUpdateCmd } from "./commands/update.js";
 import { registerShellCmd } from "./commands/shell.js";
 import { registerTimelineCmd } from "./commands/timeline.js";
 
+function getPackageVersion(): string {
+  try {
+    const pkgPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../package.json"
+    );
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+      version?: string;
+    };
+    return pkg.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
 // Load .env if available
 try {
   const { config } = await import("dotenv");
@@ -37,7 +55,7 @@ const program = new Command();
 program
   .name("db")
   .description("Database branch CLI — Git-like branching for Neon Postgres")
-  .version("0.7.0")
+  .version(getPackageVersion())
   .helpOption("-h, --help", "Show help")
   .addHelpText(
     "after",

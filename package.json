@@ -26,6 +26,14 @@
     "devops"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IN3PIRE/db.git"
+  },
+  "homepage": "https://github.com/IN3PIRE/db#readme",
+  "bugs": {
+    "url": "https://github.com/IN3PIRE/db/issues"
+  },
   "dependencies": {
     "chalk": "^6.0.1",
     "cli-table3": "^0.6.5",

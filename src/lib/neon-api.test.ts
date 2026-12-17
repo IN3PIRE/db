@@ -1,60 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { NeonApiError, NeonClient } from "./neon-api.js";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import {
+  NeonApiError,
+  NeonClient,
+  NeonApiResponseSchema,
+} from "./neon-api.js";
 import { z } from "zod";
-
-// ---------------------------------------------------------------------------
-// The same Zod schema from neon-api.ts (re-exported for testing)
-// We inline a copy so the tests are hermetic and catch schema regressions.
-// ---------------------------------------------------------------------------
-const BranchSchema = z.object({
-  id: z.string(),
-  project_id: z.string(),
-  name: z.string(),
-  parent_lsn: z.string().nullable(),
-  parent_timestamp: z.string().nullable(),
-  created_at: z.string(),
-  updated_at: z.string(),
-  logical_size: z.number().optional(),
-  physical_size: z.number().optional(),
-});
-
-const NeonApiResponseSchema = z.object({
-  branches: z.array(BranchSchema).optional(),
-  branch: BranchSchema.optional(),
-  endpoints: z
-    .array(
-      z.object({
-        id: z.string(),
-        host: z.string(),
-        port: z.number(),
-        type: z.enum(["read_write", "read_only"]),
-        branch_id: z.string(),
-      })
-    )
-    .optional(),
-  roles: z
-    .array(
-      z.object({
-        name: z.string(),
-        password: z.string().optional(),
-        protected: z.boolean().optional(),
-        branch_id: z.string().optional(),
-      })
-    )
-    .optional(),
-  projects: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        platform_id: z.string(),
-        region_id: z.string(),
-        created_at: z.string(),
-        updated_at: z.string(),
-      })
-    )
-    .optional(),
-});
 
 describe("NeonApiResponse schema", () => {
   it("parses a valid list-branches response", () => {
@@ -230,6 +180,105 @@ describe("NeonApiError", () => {
       expect(err.body).toBe(body);
       expect(err.message).toBe(`Neon API returned ${status} — ${body}`);
     }
+  });
+});
+
+describe("NeonApiResponse schema — additional fields", () => {
+  it("preserves fields not listed in the schema", () => {
+    const parsed = NeonApiResponseSchema.parse({
+      branch: {
+        id: "br-1",
+        project_id: "proj-1",
+        name: "main",
+        created_at: "2025-01-01T00:00:00Z",
+        updated_at: "2025-01-01T00:00:00Z",
+        branch_type: "primary",
+        state: "ready",
+        cpu_seconds_used: 12,
+        custom_future_field: "kept",
+      },
+      operations: [{ id: "op-1", status: "finished" }],
+    });
+    expect(parsed.branch?.branch_type).toBe("primary");
+    expect(parsed.branch?.state).toBe("ready");
+    expect(parsed.branch?.cpu_seconds_used).toBe(12);
+    expect((parsed.branch as Record<string, unknown>).custom_future_field).toBe("kept");
+    expect((parsed as Record<string, unknown>).operations).toEqual([
+      { id: "op-1", status: "finished" },
+    ]);
+  });
+
+  it("accepts a connection URI response", () => {
+    const parsed = NeonApiResponseSchema.parse({
+      uri: "postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require",
+    });
+    expect(parsed.uri).toContain("/neondb");
+  });
+});
+
+describe("NeonClient.getConnectionString", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("requests the connection_uri endpoint and returns the API URI", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        uri: "postgresql://neondb_owner:p%40ss@ep-cool.neon.tech/neondb?sslmode=require",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new NeonClient("test-key");
+    const uri = await client.getConnectionString("proj-1", "br-1");
+
+    expect(uri).toBe(
+      "postgresql://neondb_owner:p%40ss@ep-cool.neon.tech/neondb?sslmode=require"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://console.neon.tech/api/v2/projects/proj-1/branches/br-1/connection_uri"
+    );
+    expect(init.method).toBe("GET");
+    expect(init.headers.Authorization).toBe("Bearer test-key");
+  });
+
+  it("passes pooled=true when a pooled connection is requested", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        uri: "postgresql://user:pass@ep-cool-pooler.neon.tech/neondb?sslmode=require",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new NeonClient("test-key");
+    await client.getConnectionString("proj-1", "br-1", true);
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://console.neon.tech/api/v2/projects/proj-1/branches/br-1/connection_uri?pooled=true"
+    );
+  });
+
+  it("throws a clear error when the API response has no uri", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({}),
+      })
+    );
+
+    const client = new NeonClient("test-key");
+    await expect(
+      client.getConnectionString("proj-1", "br-1")
+    ).rejects.toThrow(/did not return a connection URI/);
   });
 });
 

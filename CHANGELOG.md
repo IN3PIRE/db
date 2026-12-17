@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-17
+### Fixed
+- `db --version` now reads the version from `package.json` instead of a hardcoded value.
+- Neon API responses preserve all fields returned by the API (loose Zod schemas), fixing missing branch fields in `branch list --json` and enabling connection URI responses.
+- `getConnectionString()` now uses the Neon API `connection_uri` endpoint, producing the canonical connection URI with correct database name, URL-encoded credentials, and pooled host.
+- `db ci setup` generated workflow now authenticates to GitHub Packages, exports the preview connection string, and separates PR preview and scheduled cleanup jobs.
+### Added
+- `db branch diff --json` and `db branch diff --exit-code` for CI integration.
+- `repository`, `homepage`, and `bugs` metadata in `package.json`.
+### Changed
+- README refreshed with cleaner structure and an accurate CLI reference.
+
 ## [0.11.1] - 2026-12-17
 ### Changed
 - Bumped production dependencies: `chalk` 6.0.1, `commander` 15.1.0, `pg` 8.23.1, `zod` 4.6.7.
@@ -140,7 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `db auth status` — show current auth status
 - Persistent configuration via `conf`, stored at `~/.config/in3pire-db/config.json` and validated with Zod (`NEON_API_KEY`, `NEON_PROJECT_ID`, `default_branch`), with `.env` support via `dotenv`
 
-[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.1...main
+[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.2...main
+[0.11.2]: https://github.com/IN3PIRE/db/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/IN3PIRE/db/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/IN3PIRE/db/compare/v0.10.0...v0.11.0
 [0.7.0]: https://github.com/IN3PIRE/db/compare/v0.6.0...v0.7.0

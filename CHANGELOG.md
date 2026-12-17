@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-17
+### Changed
+- Bumped production dependencies: `chalk` 6.0.1, `commander` 15.1.0, `pg` 8.23.1, `zod` 4.6.7.
+- Bumped development dependencies: `@types/node` 26.6.3, `vitest` 5.0.3.
+
 ## [0.11.0] - 2026-09-24
 ### Added
 - Added command examples across the CLI help output for authentication, branch management, CI, configuration, endpoints, and operation logs.
@@ -135,7 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `db auth status` — show current auth status
 - Persistent configuration via `conf`, stored at `~/.config/in3pire-db/config.json` and validated with Zod (`NEON_API_KEY`, `NEON_PROJECT_ID`, `default_branch`), with `.env` support via `dotenv`
 
-[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.0...main
+[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.1...main
+[0.11.1]: https://github.com/IN3PIRE/db/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/IN3PIRE/db/compare/v0.10.0...v0.11.0
 [0.7.0]: https://github.com/IN3PIRE/db/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/IN3PIRE/db/compare/v0.5.0...v0.6.0

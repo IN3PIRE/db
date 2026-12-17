@@ -141,48 +141,72 @@ Examples:
    db ci setup
   `)
     .action(() => {
+      const npx = "npx --yes @in3pire/db";
       const workflow = `name: Database Preview
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
   schedule:
-    # Weekly cleanup of orphaned preview branches (Sunday at 3am)
+    # Weekly cleanup of orphaned preview branches (Sunday at 3am UTC)
     - cron: "0 3 * * 0"
 
 jobs:
   preview:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@in3pire'
+
       - name: Create preview branch
         if: github.event.action != 'closed'
+        id: preview
         run: |
-          npx @in3pire/db ci preview \${{ github.event.number }} \\
-            --project \${{ secrets.NEON_PROJECT_ID }} \\
-            --from main
+          ${npx} ci preview \${{ github.event.number }} --from main
+          DSN=\$(${npx} connect pr-\${{ github.event.number }} --json | jq -r .connectionString)
+          echo "dsn=\$DSN" >> "\$GITHUB_OUTPUT"
         env:
+          NODE_AUTH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           NEON_API_KEY: \${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: \${{ secrets.NEON_PROJECT_ID }}
 
       - name: Teardown preview branch
         if: github.event.action == 'closed'
         run: |
-          npx @in3pire/db branch delete pr-\${{ github.event.number }} --force \\
-            --project \${{ secrets.NEON_PROJECT_ID }}
+          ${npx} branch delete pr-\${{ github.event.number }} --force
         env:
+          NODE_AUTH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           NEON_API_KEY: \${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: \${{ secrets.NEON_PROJECT_ID }}
 
   cleanup:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@in3pire'
+
       - name: Clean stale preview branches
         run: |
-          npx @in3pire/db ci cleanup --days 14 --project \${{ secrets.NEON_PROJECT_ID }}
+          ${npx} ci cleanup --days 14
         env:
+          NODE_AUTH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           NEON_API_KEY: \${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: \${{ secrets.NEON_PROJECT_ID }}
 `;

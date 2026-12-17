@@ -4,7 +4,9 @@ import { z } from "zod";
 // Neon API client
 // ---------------------------------------------------------------------------
 
-const BranchSchema = z.object({
+// Loose objects: validate known fields while preserving any additional
+// fields returned by the Neon API (e.g. `uri`, `operations`, branch state).
+const BranchSchema = z.looseObject({
   id: z.string(),
   project_id: z.string(),
   parent_id: z.string().nullable().optional(),
@@ -19,14 +21,18 @@ const BranchSchema = z.object({
   default: z.boolean().optional(),
   current_state: z.string().optional(),
   expires_at: z.string().nullable().optional(),
+  branch_type: z.string().optional(),
+  state: z.string().optional(),
+  cpu_seconds_used: z.number().optional(),
 });
 
-const NeonApiResponse = z.object({
+export const NeonApiResponseSchema = z.looseObject({
   branches: z.array(BranchSchema).optional(),
   branch: BranchSchema.optional(),
+  uri: z.string().optional(),
   endpoints: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string(),
         host: z.string(),
         port: z.number().optional(),
@@ -37,7 +43,7 @@ const NeonApiResponse = z.object({
     .optional(),
   roles: z
     .array(
-      z.object({
+      z.looseObject({
         name: z.string(),
         password: z.string().optional(),
         protected: z.boolean().optional(),
@@ -47,7 +53,7 @@ const NeonApiResponse = z.object({
     .optional(),
   projects: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string(),
         name: z.string(),
         platform_id: z.string(),
@@ -59,9 +65,9 @@ const NeonApiResponse = z.object({
     .optional(),
 });
 
-export type NeonBranch = NonNullable<
-  NonNullable<z.infer<typeof NeonApiResponse>["branches"]>[0]
->;
+export type NeonApiResponse = z.infer<typeof NeonApiResponseSchema>;
+
+export type NeonBranch = NonNullable<NeonApiResponse["branches"]>[0];
 
 /** Maps an HTTP status code to a user-friendly guidance message. */
 function statusHint(status: number): string {
@@ -152,26 +158,26 @@ export class NeonClient {
     if (res.status === 204) return undefined as unknown as T;
 
     const json = await res.json();
-    return NeonApiResponse.parse(json) as unknown as T;
+    return NeonApiResponseSchema.parse(json) as unknown as T;
   }
 
   // -- Projects ---------------------------------------------------------------
 
   async listProjects() {
-    return this.request<z.infer<typeof NeonApiResponse>>("GET", "/projects");
+    return this.request<NeonApiResponse>("GET", "/projects");
   }
 
   // -- Branches ---------------------------------------------------------------
 
   async listBranches(projectId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "GET",
       `/projects/${projectId}/branches`
     );
   }
 
   async getBranch(projectId: string, branchId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "GET",
       `/projects/${projectId}/branches/${branchId}`
     );
@@ -190,7 +196,7 @@ export class NeonClient {
       (body.branch as Record<string, unknown>).parent_id = parentId;
     }
 
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "POST",
       `/projects/${projectId}/branches`,
       body
@@ -198,7 +204,7 @@ export class NeonClient {
   }
 
   async deleteBranch(projectId: string, branchId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "DELETE",
       `/projects/${projectId}/branches/${branchId}`
     );
@@ -209,7 +215,7 @@ export class NeonClient {
     branchId: string,
     updates: { name?: string; archived?: boolean; expires_at?: string | null }
   ) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "PATCH",
       `/projects/${projectId}/branches/${branchId}`,
       { branch: updates }
@@ -225,7 +231,7 @@ export class NeonClient {
   }
 
   async setDefaultBranch(projectId: string, branchId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "POST",
       `/projects/${projectId}/branches/${branchId}/set_as_default`
     );
@@ -234,14 +240,14 @@ export class NeonClient {
   // -- Endpoints ---------------------------------------------------------------
 
   async listEndpoints(projectId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "GET",
       `/projects/${projectId}/endpoints`
     );
   }
 
   async getEndpoint(projectId: string, endpointId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "GET",
       `/projects/${projectId}/endpoints/${endpointId}`
     );
@@ -252,7 +258,7 @@ export class NeonClient {
     branchId: string,
     type: "read_write" | "read_only" = "read_write"
   ) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "POST",
       `/projects/${projectId}/endpoints`,
       {
@@ -265,7 +271,7 @@ export class NeonClient {
   }
 
   async deleteEndpoint(projectId: string, endpointId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "DELETE",
       `/projects/${projectId}/endpoints/${endpointId}`
     );
@@ -274,45 +280,46 @@ export class NeonClient {
   // -- Roles -------------------------------------------------------------------
 
   async listRoles(projectId: string, branchId: string) {
-    return this.request<z.infer<typeof NeonApiResponse>>(
+    return this.request<NeonApiResponse>(
       "GET",
       `/projects/${projectId}/branches/${branchId}/roles`
     );
   }
 
   /**
+   * Fetch the canonical connection URI for a branch from the Neon API.
+   * The API handles the correct database name, URL-encoded credentials,
+   * and the pooled endpoint host when requested.
+   */
+  async getConnectionUri(
+    projectId: string,
+    branchId: string,
+    options: { pooled?: boolean; databaseName?: string } = {}
+  ): Promise<string> {
+    const params = new URLSearchParams();
+    if (options.pooled) params.set("pooled", "true");
+    if (options.databaseName) params.set("database_name", options.databaseName);
+    const qs = params.toString();
+    const res = await this.request<NeonApiResponse>(
+      "GET",
+      `/projects/${projectId}/branches/${branchId}/connection_uri${qs ? `?${qs}` : ""}`
+    );
+    if (!res.uri) {
+      throw new Error(
+        `Neon API did not return a connection URI for branch ${branchId}`
+      );
+    }
+    return res.uri;
+  }
+
+  /**
    * Build a Postgres connection string for a branch.
-   * Looks up the endpoint and the default role.
    */
   async getConnectionString(
     projectId: string,
     branchId: string,
     pooled = false
   ): Promise<string> {
-    const [endpointsRes, rolesRes] = await Promise.all([
-      this.listEndpoints(projectId),
-      this.listRoles(projectId, branchId),
-    ]);
-
-    const endpoint = endpointsRes.endpoints?.find(
-      (e) => e.branch_id === branchId
-    );
-    if (!endpoint) {
-      throw new Error(
-        `No endpoint found for branch ${branchId}. Create one with: db endpoint create`
-      );
-    }
-
-    const role = rolesRes.roles?.[0];
-    if (!role) {
-      throw new Error(`No role found for branch ${branchId}`);
-    }
-
-    const host = pooled
-      ? `${endpoint.id}.pooler.neon.tech`
-      : endpoint.host;
-    const port = pooled ? 5432 : endpoint.port ?? 5432;
-
-    return `postgresql://${role.name}:${role.password}@${host}:${port}/${role.name}`;
+    return this.getConnectionUri(projectId, branchId, { pooled });
   }
 }

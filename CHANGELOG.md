@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.3] - 2027-01-01
+### Changed
+- Bumped production dependencies: `conf` 16.0.0, `dotenv` 18.0.10, `ora` 10.0.0.
+- Bumped development dependencies: `@types/node` 26.6.12, `tsx` 4.23.16, `typescript` 7.1.2, `vitest` 5.1.2.
+- `conf` 16 and `ora` 10 require Node.js 22+, matching the documented requirement.
+
 ## [0.11.2] - 2026-12-17
 ### Fixed
 - `db --version` now reads the version from `package.json` instead of a hardcoded value.
@@ -152,7 +158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `db auth status` — show current auth status
 - Persistent configuration via `conf`, stored at `~/.config/in3pire-db/config.json` and validated with Zod (`NEON_API_KEY`, `NEON_PROJECT_ID`, `default_branch`), with `.env` support via `dotenv`
 
-[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.2...main
+[Unreleased]: https://github.com/IN3PIRE/db/compare/v0.11.3...main
+[0.11.3]: https://github.com/IN3PIRE/db/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/IN3PIRE/db/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/IN3PIRE/db/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/IN3PIRE/db/compare/v0.10.0...v0.11.0

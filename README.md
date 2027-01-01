@@ -193,7 +193,7 @@ npm install -g @in3pire/db
 
 # Verify
 db --version
-# 0.11.2
+# 0.11.3
 
 # Or run without installing
 npx @in3pire/db branch list
